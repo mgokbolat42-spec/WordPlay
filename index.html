@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wordplay</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f2a44">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wordplay">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="claude:search" content="A personal English vocabulary game. Turkish meanings on flip cards, spaced repetition, four confidence levels, daily streak, a word pool and a studied-words list.">
+<style>
+:root{--bg:#f4efe4;--card:#fffdf7;--ink:#1f2a44;--mut:#7a7466;--line:#e6dfcf;--accent:#2c6e6a;--gold:#b8912a;--l0:#b86a4f;--l1:#c9a227;--l2:#2c6e6a;--l3:#3f5b86}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1b2130;--card:#242c3d;--ink:#f1ead8;--mut:#a7a08f;--line:#343d52;--accent:#7fc1bb;--gold:#e0bd55}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(120% 70% at 50% -10%,var(--card),var(--bg) 60%);color:var(--ink);min-height:100vh;overflow-x:hidden}
+main{max-width:520px;margin:0 auto;padding:14px 18px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.ham{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;display:grid;place-items:center}
+h1{font-family:Georgia,'Times New Roman',serif;font-size:24px;margin:0;letter-spacing:.5px}
+h1 span{color:var(--gold)}
+.streak{min-width:40px;height:40px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:15px}
+.menu{position:fixed;inset:0 auto 0 0;width:250px;background:var(--card);border-right:1px solid var(--line);padding:22px 16px;transform:translateX(-105%);transition:transform .35s cubic-bezier(.2,.7,.2,1);z-index:20}
+.menu.open{transform:none}
+.menu h2{font-family:Georgia,serif;font-size:20px;margin:0 0 18px}
+.menu button{display:block;width:100%;text-align:left;background:none;border:none;color:var(--ink);padding:13px 10px;border-radius:12px;font-size:16px}
+.menu button:hover,.menu button.on{background:var(--bg)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .3s;z-index:10}
+.ov.open{opacity:1;pointer-events:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 18px;margin-bottom:12px;box-shadow:0 4px 18px rgba(31,42,68,.06)}
+.kicker{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--mut)}
+.big{font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.2;margin:12px 0;word-wrap:break-word}
+.en{font-family:Georgia,'Times New Roman',serif;font-size:32px;color:var(--accent);margin:12px 0 6px}
+.mut{color:var(--mut);font-size:14px;line-height:1.5}
+.tag{display:inline-block;font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin:0 3px}
+.pill{display:inline-block;font-size:12px;color:#fff;padding:3px 10px;border-radius:99px}
+.ex{font-style:italic;line-height:1.5;margin:6px 0 0;max-width:330px}
+.btn{width:100%;padding:15px;border:none;border-radius:16px;font-size:16px;font-weight:600;background:var(--ink);color:var(--bg);margin-top:10px;transition:transform .15s}
+.btn:active{transform:scale(.98)}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:9px 14px;font-size:14px;margin-top:8px}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:10px}
+
+/* flip card */
+.scene{position:relative;isolation:isolate;perspective:1400px;height:330px;margin:4px 0 16px;transition:transform .3s,opacity .3s}
+.scene::before{content:"";position:absolute;inset:12px 14px -12px;border-radius:22px;background:var(--card);border:1px solid var(--line);opacity:.55;z-index:-1;transform:rotate(1.5deg)}
+.scene.out{transform:translateX(-40px) rotate(-3deg);opacity:0}
+.scene.in{animation:rise .5s cubic-bezier(.2,.7,.2,1)}
+@keyframes rise{from{transform:translateY(18px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+.flipper{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.25,.8,.25,1);cursor:pointer}
+.flipper.f{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:22px;background:linear-gradient(165deg,var(--card),var(--bg));border:1px solid var(--line);box-shadow:0 22px 44px -22px rgba(31,42,68,.45),inset 0 1px 0 rgba(255,255,255,.5);padding:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.back{transform:rotateY(180deg)}
+.hint{position:absolute;bottom:14px;font-size:12px;color:var(--mut);letter-spacing:1px}
+.rate{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;width:100%}
+.rate button{padding:13px 6px;border:none;border-radius:14px;color:#fff;font-size:15px;font-weight:600;transition:transform .12s,filter .12s}
+.rate button:active{transform:scale(.96);filter:brightness(1.1)}
+.toast{text-align:center;color:var(--accent);font-family:Georgia,serif;font-size:17px;min-height:24px}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:15px;margin-bottom:8px}
+textarea{min-height:110px;font-family:inherit}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:8px}
+.item .top2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stat{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.stat:last-child{border:none}
+h2{font-family:Georgia,serif;font-size:18px;margin:4px 0 10px}
+.welcome{text-align:center}
+.welcome .big{margin:6px 0 4px}
+.chart{display:flex;align-items:center;gap:18px;justify-content:center;margin:14px 0}
+.chart svg{width:150px;height:150px;flex:none}
+.legend{text-align:left;font-size:14px}
+.legend div{display:flex;align-items:center;gap:8px;margin:6px 0}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:99px;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+<button class="ham" onclick="openMenu()" aria-label="Menu">☰</button>
+<h1>Word<span>play</span></h1>
+<div class="streak" id="streak" title="Daily streak">🔥 <span id="sn">0</span></div>
+</div>
+
+<section id="welcome"></section>
+<section id="play" hidden></section>
+<section id="words" hidden>
+<input id="q" placeholder="Search a word or meaning" oninput="renderPool()">
+<div class="row">
+<select id="f-kind" onchange="renderPool()"><option value="">Words and phrases</option><option value="word">Words only</option><option value="phrase">Phrases only</option></select>
+<select id="f-lv" onchange="renderPool()"><option value="">All levels</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select>
+</div>
+<div id="list"></div>
+</section>
+<section id="studied" hidden>
+<select id="s-lv" onchange="renderStudied()" style="margin-bottom:10px"><option value="">All confidence levels</option><option value="0">Not yet</option><option value="1">Almost</option><option value="2">Got it</option><option value="3">Perfect</option></select>
+<div id="slist"></div>
+<button class="btn" onclick="replayAll()">Replay all studied words</button>
+</section>
+<section id="stats" hidden>
+<div class="card" id="statbox"></div>
+<div class="card">
+<h2>Add words</h2>
+<p class="mut">Paste rows from your Anki export: Word, Meaning, Example, Level, separated by tabs.</p>
+<textarea id="imp" placeholder="brew	demlemek	I brew tea.	B2"></textarea>
+<button class="btn" onclick="importWords()">Add to my list</button>
+<p class="mut" id="impMsg"></p>
+</div>
+<div class="card">
+<h2>Backup</h2>
+<p class="mut">Copy your progress as text to keep it safe, or paste it back to restore.</p>
+<button class="ghost" onclick="exportProg()">Export progress</button>
+<textarea id="exp" style="margin-top:8px" placeholder="Exported text appears here"></textarea>
+<button class="ghost" onclick="importProg()">Restore from text</button>
+</div>
+</section>
+</main>
+
+<nav class="menu" id="menu">
+<h2>Wordplay</h2>
+<button onclick="go('welcome')">Home</button>
+<button onclick="go('play')">Play</button>
+<button onclick="go('words')">Words</button>
+<button onclick="go('studied')">Studied</button>
+<button onclick="go('stats')">Stats & backup</button>
+</nav>
+<div class="ov" id="ov" onclick="closeMenu()"></div>
+
+<script>
+const RAW=`brew|demlemek|I brew a pot of tea every morning.|B2
+although|rağmen, -e rağmen|Although it was raining, we went for a walk.|B1
+unpleasant|tatsız, hoş olmayan|The room had an unpleasant smell.|B1
+relieve|rahatlatmak, hafifletmek|This medicine will relieve your pain.|B2
+worth|değer, değerinde|This book is worth reading.|B1
+crossly|huysuzca, öfkeyle|'Leave me alone,' she said crossly.|C1
+barn|ahır|The farmer keeps the hay in the barn.|B2
+rough|pürüzlü, kaba|The surface of the wall was rough.|B2
+plant|bitki|She waters the plant every day.|A1
+field|tarla, alan|The cows are in the field.|A2
+through|aracılığıyla, içinden|I found this job through a friend.|A2
+delightedly|keyifle, sevinçle|The children laughed delightedly.|C1
+stare|gözünü dikmek, dik dik bakmak|It is rude to stare at people.|B2
+spell|büyü|The witch cast a spell on the prince.|B2
+rubbish|saçmalık, çöp|Don't talk rubbish!|B1
+superstition|hurafe, boş inanç|It is a superstition that black cats bring bad luck.|C1
+blame|suçlamak|Don't blame me for your mistake.|B2
+doubtful|şüpheli, kuşkulu|I'm doubtful that he will come.|C1
+busily|meşgul şekilde, harıl harıl|She was busily typing on her laptop.|C1
+blow|üflemek|Blow out the candles and make a wish.|B2
+recognizable|tanınabilir|His voice is easily recognizable.|C1
+confident|kendinden emin|She felt confident before the interview.|B1
+accusingly|suçlayıcı bir şekilde|He looked at me accusingly.|C2
+expression|ifade|She had a sad expression on her face.|B1
+tremble|titremek|His hands trembled with fear.|C1
+stillness|durgunluk, sessizlik|The stillness of the lake was beautiful.|C1
+somehow|bir şekilde, her nasılsa|Somehow, she managed to finish the work on time.|B1
+against|karşı, -e karşı; -e dayalı|He leaned the ladder against the wall.|A2
+Walpurgis Night|Valpurgis Gecesi (30 Nisan'ı 1 Mayıs'a bağlayan gece, cadıların toplandığına inanılır)|On Walpurgis Night, people light bonfires in some European countries.|C2
+ink|mürekkep|My pen is out of ink.|B2
+enthusiastically|hevesle, coşkuyla|The crowd clapped enthusiastically.|C1
+surround|çevrelemek, kuşatmak|Tall mountains surround the village.|B2
+pleased|memnun, sevinmiş|I'm very pleased with my new job.|B1
+exhausted|bitkin, çok yorgun|She was exhausted after the long trip.|B2
+consider|düşünmek, göz önünde bulundurmak|You should consider all the options before you decide.|B1
+reluctantly|isteksizce, gönülsüzce|He reluctantly agreed to help us.|C1
+bony|kemikli, çok zayıf|The old man had long, bony fingers.|C2
+supper|akşam yemeği (hafif, geç)|We had a light supper after the film.|B2
+rather|oldukça, epey|It was rather cold on the beach.|B1
+cleverly|akıllıca, zekice|She cleverly hid the key under the mat.|B2
+sensible|mantıklı, makul|It is sensible to wear a helmet.|B2
+thought|düşündü, sanıyordu|I thought he was at work.|A2
+chase|kovalamak, takip etmek|The dog likes to chase the cat.|B2
+curtain|perde|She closed the curtains before bed.|B1
+weakness|zayıflık, zayıf nokta|Impatience is his biggest weakness.|B2
+frightened|korkmuş|The child was frightened of the dark.|B2
+frighten|korkutmak, ürkütmek|Loud noises frighten my dog.|B2
+lay ahead|önlerinde uzanmak|A long journey lay ahead of them.|B2
+notice|fark etmek, duyuru|I didn't notice the mistake.|B1
+pile|yığın|There is a pile of books on my desk.|B2
+straw|saman|The horses slept on straw.|B2
+corner|köşe|The shop is on the corner of the street.|A2
+backwards|geriye doğru|He stepped backwards and fell.|B2
+dusty|tozlu|The old books were dusty.|B2
+thick|kalın, yoğun|The soup was thick and warm.|B1
+stood|durdu, ayağa kalktı|She stood up and left the room.|A2
+threw|attı|He threw the ball to the dog.|A2
+noise|ses, gürültü|The noise from the street woke me up.|A2
+stone floor|taş zemin|The stone floor was cold under my feet.|A2
+round|yuvarlak|We sat at a round table.|A2
+skin|deri|The snake has smooth skin.|B1
+shiny|parlak|She wore shiny black shoes.|B2
+claw|pençe|The cat caught the mouse with its claws.|C1
+foam|köpük|There was foam on top of the coffee.|C1
+beat|vurmak, çarpmak|Rain beat against the window.|B2
+happily|mutlu mutlu|The children played happily in the garden.|A2
+hissing|tıslama|We heard a hissing sound from the pipe.|C1
+flame|alev|The flame of the candle moved in the wind.|B2
+extinguisher|yangın söndürücü|Every kitchen should have a fire extinguisher.|C1
+fearfully|korkarak, korkuyla|She looked fearfully at the dark door.|C1
+blacken|karartmak|Smoke will blacken the walls.|C2
+blackened|kararmış|The blackened pan was hard to clean.|C2
+burnt|yanmış|The toast is burnt again.|B2
+whose|kimin|Whose bag is this?|B1
+untidy|dağınık, düzensiz|His room is always untidy.|B2
+shallow|sığ, yüzeysel|The water is shallow here, so kids can play.|B2
+reluctant|isteksiz, gönülsüz|He was reluctant to ask for help.|C1
+carelessly|dikkatsizce|She carelessly left the door open.|B2
+intelligent|zeki, akıllı|She is an intelligent and curious student.|B1
+pipe|pipo|My grandfather smoked a pipe.|B2
+armchair|koltuk|He sat in his armchair and read the newspaper.|B2
+look for|aramak|I'm looking for my keys.|A2
+lighting|yakmak (pipo yakmak)|He sat back, lighting his pipe.|B2
+sit back|arkasına yaslanmak|Sit back and relax while I cook.|B2
+slid|kaydı (slide'ın geçmiş zamanı)|The cup slid off the table.|B2
+smooth|pürüzsüz|The stone was smooth and cool.|B2
+shaken|sarsılmış, sarsıntı geçirmiş, şok olmuş|She looked shaken after the accident.|C1
+dirt|kir, toprak, pislik|His hands were covered in dirt.|B1
+trouble|sorun, dert, başı belada olmak; zahmet|I'm in trouble with my boss.|B1
+nothing but trouble|baştan sona dert, tam bir bela, bela getirmekten başka bir işe yaramayan|That car has been nothing but trouble.|B2
+valley|vadi|A small village lies in the valley.|B1
+persuade|ikna etmek|She persuaded him to come with us.|B2
+no doubt about it|hiç şüphesiz, kesinlikle, buna şüphe yok|She is the best player, no doubt about it.|B2
+disaster|felaket, facia|The storm was a disaster for the farmers.|B2
+widen|genişlemek, genişletmek|Her eyes widened in surprise.|B2
+Sign of the Cross|haç çıkarma (Hristiyanlıkta alnına, göğsüne ve omuzlarına dokunarak yapılan dua hareketi)|He made the Sign of the Cross before eating.|C2
+aloud|sesli, yüksek sesle|She read the letter aloud.|B2
+uphill|yokuş yukarı; zahmetli, çetin|We walked uphill for an hour.|C1
+lie below|altında uzanmak, altında yer almak|The village lay below them in the valley.|B2
+further|daha uzak, daha öteye; ayrıca, ek olarak|We can't go any further.|B1
+chimney|baca|Smoke was coming out of the chimney.|C1
+half-buried|yarı gömülü, yarısı toprağa gömülmüş|A half-buried stone lay in the garden.|C1
+faint|silik, hafif, zayıf; bayılmak|I heard a faint noise in the dark.|C1
+unending|bitmek bilmeyen, sonsuz|The unending noise made it hard to sleep.|C1
+address|hitap etmek, seslenmek; ele almak; adres|The president will address the nation tonight.|B1
+dreamily|dalgın dalgın, hayal kurarcasına|She looked dreamily out of the window.|C2
+shake|sallamak, sarsmak, titremek|Shake the bottle before you open it.|B1
+gasp|soluğu kesilmek, şaşkınlıkla nefes çekmek|She gasped in surprise when she saw the gift.|C1
+bone|kemik|He broke a bone in his arm.|A2
+strangely|garip bir şekilde, tuhaf biçimde|The house was strangely quiet.|B2
+ashamed|utanmış, mahcup|I'm ashamed of what I said to you.|B2
+fetch|gidip getirmek, alıp getirmek|Can you fetch my coat from the car?|C1
+wide|geniş, enli; ardına kadar açık|The river is very wide here.|A2
+mend|onarmak, tamir etmek, yamamak|She mended the hole in my sock.|C1
+dully|donuk bir şekilde, cansızca; sıkıcı biçimde; mat bir şekilde|He stared dully at the screen.|C2
+unwillingly|istemeyerek, gönülsüzce|He unwillingly agreed to help.|C1
+obediently|itaatkâr bir şekilde, söz dinleyerek|The dog sat obediently by the door.|C2
+hold out|uzatmak, ileri doğru uzatmak; direnmek, dayanmak|He held out his hand to me.|C1
+lorry|kamyon, yük kamyonu (İngiliz İngilizcesi)|The lorry was carrying bricks.|B2
+row|sıra, dizi; kürek çekmek; kavga, tartışma|We sat in the front row.|B1
+cruel|acımasız, zalim, gaddar|It was cruel to leave the dog alone all day.|B2
+bone-white|kemik beyazı, soluk beyaz, bembeyaz|Her face was bone-white with fear.|C2
+shine|parlamak, ışık saçmak|The sun shone brightly all day.|B2
+avoid|kaçınmak, uzak durmak, sakınmak|Try to avoid eating too much sugar.|B1
+petition|dilekçe, imza kampanyası; dilekçe vermek|They signed a petition to save the park.|C1
+involve|içermek, kapsamak; dahil etmek, karıştırmak|The job involves a lot of travel.|B2
+interviewer|mülakatı yapan kişi, görüşmeci|The interviewer asked me about my work experience.|B2
+wildly|çılgınca, kontrolsüzce; aşırı derecede|The crowd cheered wildly.|C1
+unbelievably|inanılmaz derecede, inanılmaz şekilde|The food was unbelievably good.|C1
+miserably|perişan bir şekilde, sefilce; berbat şekilde|The team failed miserably.|C2
+column|sütun, direk; gazete köşesi, yazı|She writes a weekly column for the newspaper.|B2
+drill|matkap; tatbikat, alıştırma; delmek|We do a fire drill every month.|C1
+unfortunate|talihsiz, şanssız; üzücü, yersiz|It was an unfortunate mistake.|B2`;
+
+const LV=['Not yet','Almost','Got it','Perfect'], LVC=['var(--l0)','var(--l1)','var(--l2)','var(--l3)'];
+const CHEER=['Nice one!','Word wizard!','Keep it up!','Sharp mind!','Smooth!','Brain gears turning.'];
+const DAY=864e5, MIN=6e4, NEW_MAX=20;
+let P={}, CUSTOM=[], WORDS=[], S=[], rep=new Set(), toast='', streak=0;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+try{P=JSON.parse(localStorage.getItem('wp-prog')||'{}')}catch(e){}
+try{CUSTOM=JSON.parse(localStorage.getItem('wp-custom')||'[]')}catch(e){}
+function sv(){try{localStorage.setItem('wp-prog',JSON.stringify(P))}catch(e){}}
+function build(){
+  const seen=new Set();WORDS=[];
+  for(const line of RAW.trim().split('\n').concat(CUSTOM)){
+    const [en,tr,ex,lv]=line.split('|').map(x=>(x||'').trim());
+    if(!en||seen.has(en.toLowerCase()))continue;
+    seen.add(en.toLowerCase());
+    WORDS.push({en,tr,ex,lv,kind:en.includes(' ')?'phrase':'word'});
+  }
+}
+function dailyStreak(){
+  try{
+    const today=new Date().toDateString(), last=localStorage.getItem('wp-last');
+    const yest=new Date(Date.now()-DAY).toDateString();
+    streak=+localStorage.getItem('wp-streak')||0;
+    if(last!==today){streak=last===yest?streak+1:1;localStorage.setItem('wp-last',today);localStorage.setItem('wp-streak',streak)}
+  }catch(e){streak=1}
+  $('#sn').textContent=streak;
+}
+function sp(t){if('speechSynthesis' in window){const u=new SpeechSynthesisUtterance(t);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}}
+function queue(){
+  const now=Date.now(), sod=new Date().setHours(0,0,0,0);
+  const due=WORDS.filter(w=>P[w.en]&&P[w.en].due<=now).sort((a,b)=>P[a.en].due-P[b.en].due);
+  const used=WORDS.filter(w=>P[w.en]&&P[w.en].first>=sod).length;
+  const news=WORDS.filter(w=>!P[w.en]).slice(0,Math.max(0,NEW_MAX-used));
+  return [...due,...news];
+}
+function openMenu(){$('#menu').classList.add('open');$('#ov').classList.add('open')}
+function closeMenu(){$('#menu').classList.remove('open');$('#ov').classList.remove('open')}
+function go(id){
+  for(const s of ['welcome','play','words','studied','stats'])$('#'+s).hidden=s!==id;
+  closeMenu();
+  if(id==='welcome')renderWelcome();
+  if(id==='play'){S=queue();rep=new Set();toast='';renderPlay()}
+  if(id==='words')renderPool();
+  if(id==='studied')renderStudied();
+  if(id==='stats')renderStats();
+}
+function saveSess(){try{if(S.length)localStorage.setItem('wp-sess',JSON.stringify({ids:S.map(w=>w.en),rep:[...rep]}));else localStorage.removeItem('wp-sess')}catch(e){}}
+function getSess(){try{const d=JSON.parse(localStorage.getItem('wp-sess')||'null');return d&&d.ids&&d.ids.length?d:null}catch(e){return null}}
+function resume(){const d=getSess();if(!d)return;const map=new Map(WORDS.map(w=>[w.en,w]));go('play');S=d.ids.map(i=>map.get(i)).filter(Boolean);rep=new Set(d.rep||[]);toast='';renderPlay()}
+function renderWelcome(){
+  const total=WORDS.length, keys=WORDS.filter(w=>P[w.en]);
+  const c=[0,0,0,0];keys.forEach(w=>c[P[w.en].lv]++);
+  const ready=queue().length, C=2*Math.PI*54;
+  let off=0;
+  const segs=c.map((n,i)=>{const len=n/total*C;const s=`<circle r="54" cx="75" cy="75" fill="none" stroke="${LVC[i]}" stroke-width="16" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-off}"/>`;off+=len;return s}).join('');
+  const pct=Math.round(keys.length/total*100);
+  $('#welcome').innerHTML=`<div class="card welcome">
+  <div class="kicker">Welcome back</div>
+  <div class="big">${streak>1?`${streak} days in a row`:'Good to see you'}</div>
+  <p class="mut">${ready?`${ready} cards are ready for today.`:'Nothing due right now. You are all caught up.'}</p>
+  <div class="chart">
+    <svg viewBox="0 0 150 150"><g transform="rotate(-90 75 75)"><circle r="54" cx="75" cy="75" fill="none" stroke="var(--line)" stroke-width="16"/>${segs}</g>
+    <text x="75" y="72" text-anchor="middle" font-family="Georgia,serif" font-size="24" fill="var(--ink)">${pct}%</text>
+    <text x="75" y="92" text-anchor="middle" font-size="11" fill="var(--mut)">explored</text></svg>
+    <div class="legend">${LV.map((l,i)=>`<div><span class="dot" style="background:${LVC[i]}"></span>${l} <b style="margin-left:auto">${c[i]}</b></div>`).join('')}
+    <div class="mut" style="margin-top:8px">${total-keys.length} unseen</div></div>
+  </div>
+  <div class="bar"><i style="width:${pct}%"></i></div>
+  <div class="mut">${keys.length} of ${total} words studied</div>
+  ${getSess()?`<button class="btn" onclick="resume()">Pick up where you left off (${getSess().ids.length})</button>`:''}
+  <button class="btn" onclick="go('play')">Start</button>
+  </div>`;
+}
+function renderPlay(){
+  saveSess();
+  const el=$('#play');
+  if(!S.length){
+    const studied=Object.keys(P).length, left=WORDS.filter(w=>!P[w.en]).length;
+    el.innerHTML=`<div class="card" style="text-align:center"><div class="big">All caught up!</div>
+    <p class="mut">${studied?'Nothing due right now. Come back later, or replay your words.':'Your deck is waiting.'}</p>
+    ${studied?`<button class="btn" onclick="replayAll()">Play again from the start (${studied})</button>`:''}
+    ${left?`<button class="btn" onclick="newWords()">Continue with new words (${Math.min(left,NEW_MAX)})</button>`:''}
+    <button class="ghost" onclick="go('welcome')">Home</button></div>`;
+    return;
+  }
+  const w=S[0];
+  el.innerHTML=`<div class="meta"><span>${S.length} left</span><span>${rep.size?'Replay':'Today'}</span></div>
+  <div class="scene" id="scene"><div class="flipper" id="fl" onclick="flip()">
+    <div class="face front"><div class="kicker">Turkish</div><div class="big">${esc(w.tr)}</div>
+      <div><span class="tag">${w.kind}</span><span class="tag">${esc(w.lv)}</span></div><div class="hint">TAP TO FLIP</div></div>
+    <div class="face back"><div class="kicker">English</div><div class="en">${esc(w.en)}</div>
+      <div class="ex">${esc(w.ex)}</div>
+      <button class="ghost" onclick="event.stopPropagation();sp('${w.en.replace(/'/g,"\\'")}')">🔊 Hear it</button>
+      <div class="rate">${LV.map((l,i)=>`<button style="background:${LVC[i]}" onclick="event.stopPropagation();rate(${i})">${l}</button>`).join('')}</div>
+    </div>
+  </div></div>
+  <div class="toast">${toast}</div>`;
+  $('#scene').classList.add('in');
+}
+function flip(){const f=$('#fl');if(f&&!f.classList.contains('f'))f.classList.add('f')}
+function rate(k){
+  const w=S[0], now=Date.now(), p=P[w.en]||{ivl:0,ease:2.5,first:now,n:0};
+  if(k===0){p.ease=Math.max(1.3,p.ease-.2);p.ivl=0;p.due=now+10*MIN}
+  else{
+    if(k===1){p.ease=Math.max(1.3,p.ease-.15);p.ivl=Math.max(1,p.ivl*1.2)}
+    else if(k===2){p.ivl=p.ivl?p.ivl*p.ease:1}
+    else{p.ease+=.15;p.ivl=p.ivl?p.ivl*p.ease*1.3:3}
+    p.due=now+p.ivl*DAY;
+  }
+  p.lv=k;p.n=(p.n||0)+1;P[w.en]=p;sv();
+  toast=CHEER[Math.random()*CHEER.length|0];
+  if(k===0&&!rep.has(w.en)){rep.add(w.en);S.push(w)}
+  S.shift();
+  const sc=$('#scene');
+  if(sc){sc.classList.add('out');setTimeout(renderPlay,280)}else renderPlay();
+}
+function newWords(){
+  S=WORDS.filter(w=>!P[w.en]).slice(0,NEW_MAX);rep=new Set();toast='';
+  go('play');
+  S=WORDS.filter(w=>!P[w.en]).slice(0,NEW_MAX);renderPlay();
+}
+function replayAll(){
+  S=shuffle(WORDS.filter(w=>P[w.en]));rep=new Set();toast='';
+  go('play');
+  S=shuffle(WORDS.filter(w=>P[w.en]));renderPlay();
+}
+function since(p){return new Date(p.due).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+function renderPool(){
+  const q=$('#q').value.toLowerCase(), lv=$('#f-lv').value, kind=$('#f-kind').value;
+  const rows=WORDS.filter(w=>(!q||(w.en+' '+w.tr).toLowerCase().includes(q))&&(!lv||w.lv===lv)&&(!kind||w.kind===kind));
+  $('#list').innerHTML=`<div class="mut" style="margin-bottom:8px">${rows.length} entries</div>`+rows.map(w=>{
+    const p=P[w.en];
+    const st=p?`<span class="pill" style="background:${LVC[p.lv]}">${LV[p.lv]}</span>`:`<span class="tag">New</span>`;
+    return `<div class="item"><div class="top2"><span class="en" style="font-size:19px;margin:0">${esc(w.en)}</span>${st}</div>
+    <div>${esc(w.tr)}</div><div class="ex mut" style="margin:6px 0 0">${esc(w.ex)}</div>
+    <div class="mut" style="margin-top:6px">${w.lv} · ${w.kind}</div></div>`}).join('');
+}
+function renderStudied(){
+  const f=$('#s-lv').value;
+  const rows=WORDS.filter(w=>P[w.en]&&(f===''||String(P[w.en].lv)===f)).sort((a,b)=>P[a.en].lv-P[b.en].lv);
+  $('#slist').innerHTML=rows.length?rows.map(w=>{const p=P[w.en];return `<div class="item"><div class="top2">
+  <span class="en" style="font-size:18px;margin:0">${esc(w.en)}</span>
+  <span class="pill" style="background:${LVC[p.lv]}">${LV[p.lv]}</span></div>
+  <div>${esc(w.tr)}</div><div class="mut" style="margin-top:4px">Next review: ${since(p)} · seen ${p.n||0}×</div></div>`}).join('')
+  :`<div class="card mut">Nothing here yet. Flip a few cards first.</div>`;
+}
+function renderStats(){
+  const c=[0,0,0,0];let due=0,now=Date.now();
+  for(const k in P){if(P[k].lv!=null&&WORDS.find(w=>w.en===k))c[P[k].lv]++;if(P[k].due<=now)due++}
+  const studied=c.reduce((a,b)=>a+b,0);
+  $('#statbox').innerHTML=`<h2>Your deck</h2>
+  <div class="stat"><span>Total entries</span><b>${WORDS.length}</b></div>
+  <div class="stat"><span>Studied</span><b>${studied}</b></div>
+  <div class="stat"><span>Due for review</span><b>${due}</b></div>
+  ${LV.map((l,i)=>`<div class="stat"><span class="pill" style="background:${LVC[i]}">${l}</span><b>${c[i]}</b></div>`).join('')}`;
+}
+function importWords(){
+  const lines=$('#imp').value.split('\n').map(l=>l.split('\t').join('|').trim()).filter(l=>l.split('|').length>=2);
+  if(!lines.length){$('#impMsg').textContent='No valid rows found.';return}
+  CUSTOM=CUSTOM.concat(lines);
+  try{localStorage.setItem('wp-custom',JSON.stringify(CUSTOM))}catch(e){}
+  build();$('#imp').value='';
+  $('#impMsg').textContent=lines.length+' entries added.';renderStats();
+}
+function exportProg(){$('#exp').value=JSON.stringify(P)}
+function importProg(){
+  try{const d=JSON.parse($('#exp').value);if(typeof d!=='object'||!d)throw 0;P=d;sv();$('#impMsg').textContent='Progress restored.';renderStats()}
+  catch(e){$('#impMsg').textContent='That text is not a valid backup.'}
+}
+build();dailyStreak();go('welcome');
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+</body>
+</html>
